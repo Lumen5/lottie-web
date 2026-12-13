@@ -1,10 +1,9 @@
 function CVGaussianBlurEffect(effectElements, elem) {
   this.filterManager = effectElements;
   this.globalData = elem.globalData;
-  this.filterString = '';
 }
 
-CVGaussianBlurEffect.prototype.renderFrame = function () {
+CVGaussianBlurEffect.prototype.getBlurSigma = function () {
   // Empirical value, matching AE's blur appearance.
   var kBlurrinessToSigma = 0.3;
   var canvasScale = this.globalData.transformCanvas.sx;
@@ -21,9 +20,7 @@ CVGaussianBlurEffect.prototype.renderFrame = function () {
   var dimensions = this.filterManager.effectElements[1].p.v;
   var sigmaX = (dimensions == 3) ? 0 : sigma; // eslint-disable-line eqeqeq
   var sigmaY = (dimensions == 2) ? 0 : sigma; // eslint-disable-line eqeqeq
-  var maxSigma = Math.max(sigmaX, sigmaY);
-
-  this.filterString = maxSigma > 0 ? 'blur(' + maxSigma + 'px)' : '';
+  return Math.max(sigmaX, sigmaY);
 };
 
 export default CVGaussianBlurEffect;
