@@ -4,7 +4,6 @@ function CVEffects(elem) {
   var i;
   var len = elem.data.ef ? elem.data.ef.length : 0;
   this.filters = [];
-  this.globalData = elem.globalData;
   var filterManager;
   for (i = 0; i < len; i += 1) {
     filterManager = null;
@@ -25,15 +24,25 @@ function CVEffects(elem) {
 CVEffects.prototype.renderFrame = function (_isFirstFrame) {
   var i;
   var len = this.filters.length;
-  var canvasContext = this.globalData.canvasContext;
-  var filterStrings = [];
   for (i = 0; i < len; i += 1) {
-    this.filters[i].renderFrame(_isFirstFrame);
-    if (this.filters[i].filterString) {
-      filterStrings.push(this.filters[i].filterString);
+    if (this.filters[i].renderFrame) {
+      this.filters[i].renderFrame(_isFirstFrame);
     }
   }
-  canvasContext.filter = filterStrings.length ? filterStrings.join(' ') : 'none';
+};
+
+CVEffects.prototype.getBlurSigma = function () {
+  var i;
+  var len = this.filters.length;
+  var variance = 0;
+  var sigma;
+  for (i = 0; i < len; i += 1) {
+    if (this.filters[i].getBlurSigma) {
+      sigma = this.filters[i].getBlurSigma();
+      variance += sigma * sigma;
+    }
+  }
+  return Math.sqrt(variance);
 };
 
 CVEffects.prototype.getEffects = function (type) {

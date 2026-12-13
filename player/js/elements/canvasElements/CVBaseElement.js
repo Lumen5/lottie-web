@@ -8,6 +8,8 @@ import effectTypes from '../../utils/helpers/effectTypes';
 function CVBaseElement() {
 }
 
+var maxBlurSigma = 532;
+
 var operationsMap = {
   1: 'source-in',
   2: 'source-out',
@@ -133,6 +135,121 @@ CVBaseElement.prototype = {
       this.globalData.renderConfig.bufferManager.release(contentOfCurrentLayerCanvas);
     }
   },
+  getVisibleRegion: function () {
+    var canvas = this.canvasContext.canvas;
+    var transformCanvas = this.transformCanvas;
+    var x = Math.max(transformCanvas.tx, 0);
+    var y = Math.max(transformCanvas.ty, 0);
+    return {
+      x: x,
+      y: y,
+      w: Math.min(transformCanvas.tx + transformCanvas.w * transformCanvas.sx, canvas.width) - x,
+      h: Math.min(transformCanvas.ty + transformCanvas.h * transformCanvas.sy, canvas.height) - y,
+    };
+  },
+  canBlurOffscreen: function (region) {
+    return this.comp === this.globalData.renderer && region.w > 0 && region.h > 0;
+  },
+  enterBlurRegion: function (blur) {
+    var ctx = this.canvasContext;
+    var region = blur.region;
+    var renderer = this.globalData.renderer;
+    if (this.globalData.renderConfig.clearCanvas) {
+      renderer.save();
+      var props = renderer.contextData.cTr
+        .translate(blur.padding - region.x, blur.padding - region.y)
+        .scale(1 / blur.scale, 1 / blur.scale)
+        .translate(region.x, region.y)
+        .props;
+      ctx.setTransform(props[0], props[1], props[4], props[5], props[12], props[13]);
+      return;
+    }
+    var transform = ctx.getTransform();
+    ctx.save();
+    ctx.setTransform(new DOMMatrix()
+      .translate(region.x, region.y)
+      .scale(1 / blur.scale, 1 / blur.scale)
+      .translate(blur.padding - region.x, blur.padding - region.y)
+      .multiply(transform));
+  },
+  exitBlurRegion: function () {
+    if (this.globalData.renderConfig.clearCanvas) {
+      this.globalData.renderer.restore();
+      return;
+    }
+    this.canvasContext.restore();
+  },
+  beginBlur: function (sigma) {
+    if (!(sigma > 0)) {
+      return null;
+    }
+    var ctx = this.canvasContext;
+    var region = this.getVisibleRegion();
+    var blur = {
+      sigma: Math.min(sigma, maxBlurSigma),
+    };
+    if (!this.canBlurOffscreen(region)) {
+      ctx.filter = 'blur(' + blur.sigma + 'px)';
+      return blur;
+    }
+    blur.region = region;
+    blur.padding = 3 * blur.sigma;
+    blur.scale = 1 + (2 * blur.padding) / Math.min(region.w, region.h);
+    blur.backdrop = this.globalData.renderConfig.bufferManager.allocate(ctx.canvas.width, ctx.canvas.height);
+    var backdropCtx = blur.backdrop.getContext('2d');
+    backdropCtx.clearRect(0, 0, blur.backdrop.width, blur.backdrop.height);
+    backdropCtx.drawImage(ctx.canvas, 0, 0);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+    this.enterBlurRegion(blur);
+    return blur;
+  },
+  endBlur: function (blur) {
+    if (!blur) {
+      return;
+    }
+    var ctx = this.canvasContext;
+    if (!blur.backdrop) {
+      ctx.filter = 'none';
+      return;
+    }
+    this.exitBlurRegion();
+    var bufferManager = this.globalData.renderConfig.bufferManager;
+    var region = blur.region;
+    var width = (region.w + 2 * blur.padding) / blur.scale;
+    var height = (region.h + 2 * blur.padding) / blur.scale;
+    var blurred = bufferManager.allocate(ctx.canvas.width, ctx.canvas.height);
+    var blurredCtx = blurred.getContext('2d');
+    blurredCtx.clearRect(0, 0, blurred.width, blurred.height);
+    blurredCtx.filter = 'blur(' + blur.sigma / blur.scale + 'px)';
+    blurredCtx.drawImage(ctx.canvas, 0, 0);
+    blurredCtx.filter = 'none';
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(blur.backdrop, 0, 0);
+    ctx.globalCompositeOperation = getBlendMode(this.data.bm);
+    ctx.drawImage(
+      blurred,
+      region.x,
+      region.y,
+      width,
+      height,
+      region.x - blur.padding,
+      region.y - blur.padding,
+      width * blur.scale,
+      height * blur.scale
+    );
+    ctx.restore();
+    bufferManager.release(blur.backdrop);
+    bufferManager.release(blurred);
+    this.globalData.blendMode = null;
+    this.setBlendMode();
+  },
   renderFrame: function (forceRender) {
     if (this.hidden || this.data.hd) {
       return;
@@ -141,6 +258,7 @@ CVBaseElement.prototype = {
       return;
     }
     this.renderTransform();
+    var blur = this.beginBlur(this.renderableEffectsManager.getBlurSigma());
     this.renderRenderable();
     this.renderLocalTransform();
     this.setBlendMode();
@@ -157,6 +275,7 @@ CVBaseElement.prototype = {
     if (this.maskManager.hasMasks) {
       this.globalData.renderer.restore(true);
     }
+    this.endBlur(blur);
     if (this._isFirstFrame) {
       this._isFirstFrame = false;
     }

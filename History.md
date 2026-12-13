@@ -1,3 +1,6 @@
+## V 5.17.2
+- IMPROVEMENT: canvas Gaussian blur is drawn at reduced scale, so a strong blur no longer allocates a large offscreen layer and MSAA buffer
+
 ## V 5.17.1
 - FIX: an animated path property's own value reached a sandbox as undefined, and the expression returned that without throwing, so the property rendered from it rather than dropping to its keyframes; it crosses as a ShapeDescriptor now, like a resolved path
 
