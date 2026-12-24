@@ -4,7 +4,6 @@ import {
 import {
   createSizedArray,
 } from '../../utils/helpers/arrays';
-import createTag from '../../utils/helpers/html_elements';
 import RenderableElement from '../helpers/RenderableElement';
 import BaseElement from '../BaseElement';
 import TransformElement from '../helpers/TransformElement';
@@ -34,8 +33,6 @@ function CVTextElement(data, globalData, comp) {
 }
 extendPrototype([BaseElement, TransformElement, CVBaseElement, HierarchyElement, FrameElement, RenderableElement, ITextElement], CVTextElement);
 
-CVTextElement.prototype.tHelper = createTag('canvas').getContext('2d');
-
 CVTextElement.prototype.buildNewText = function () {
   var documentData = this.textProperty.currentData;
   this.renderedLetters = createSizedArray(documentData.l ? documentData.l.length : 0);
@@ -62,7 +59,6 @@ CVTextElement.prototype.buildNewText = function () {
   this.stroke = hasStroke;
   this.values.fValue = documentData.finalSize + 'px ' + this.globalData.fontManager.getFontByName(documentData.f).fFamily;
   len = documentData.finalText.length;
-  // this.tHelper.font = this.values.fValue;
   var charData;
   var shapeData;
   var k;

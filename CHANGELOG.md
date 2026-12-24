@@ -1,3 +1,6 @@
+## V 5.17.3
+- FIX: importing the player no longer creates a canvas, so it loads where a 2D context is unavailable, such as jsdom; the fallback for an image that failed to load is created on first use
+
 ## V 5.17.2
 - IMPROVEMENT: canvas Gaussian blur is drawn at reduced scale, so a strong blur no longer allocates a large offscreen layer and MSAA buffer
 
